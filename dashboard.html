@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Bot Dashboard</title>
+        <link rel="stylesheet" href="style.css" />
+    </head>
+    <body>
+        <header>
+            <h1>Bot Dashboard</h1>
+            <p>Control your bot commands from here.</p>
+        </header>
+        <main>
+            <div class="command-section">
+                <h2>Send a Message</h2>
+                <form id="msgserver-form">
+                    <label for="guildSelect">Select a Server:</label>
+                    <select id="guildSelect" required></select>
+
+                    <label for="channelSelect">Select a Channel:</label>
+                    <select id="channelSelect" required></select>
+
+                    <label for="message">Message:</label>
+                    <textarea id="message" name="message" required></textarea>
+
+                    <button type="submit">Send Message</button>
+                </form>
+            </div>
+        </main>
+
+        <script>
+            const guildSelect = document.getElementById("guildSelect");
+            const channelSelect = document.getElementById("channelSelect");
+            const msgserverForm = document.getElementById("msgserver-form");
+
+            async function fetchGuilds() {
+                try {
+                    const response = await fetch("/api/guilds");
+                    if (response.status === 401) {
+                        window.location.href = "/login";
+                        return;
+                    }
+                    const guilds = await response.json();
+                    guilds.forEach((guild) => {
+                        const option = document.createElement("option");
+                        option.value = guild.id;
+                        option.textContent = guild.name;
+                        guildSelect.appendChild(option);
+                    });
+                    if (guilds.length > 0) {
+                        fetchChannels(guilds[0].id);
+                    }
+                } catch (error) {
+                    console.error("Failed to fetch guilds:", error);
+                    alert("Failed to load servers. Please log in again.");
+                }
+            }
+
+            async function fetchChannels(guildId) {
+                try {
+                    const response = await fetch(
+                        `/api/guilds/${guildId}/channels`,
+                    );
+                    const channels = await response.json();
+                    channelSelect.innerHTML = "";
+                    channels.forEach((channel) => {
+                        const option = document.createElement("option");
+                        option.value = channel.id;
+                        option.textContent = `#${channel.name}`;
+                        channelSelect.appendChild(option);
+                    });
+                } catch (error) {
+                    console.error("Failed to fetch channels:", error);
+                    alert("Failed to load channels for this server.");
+                }
+            }
+
+            guildSelect.addEventListener("change", (e) => {
+                fetchChannels(e.target.value);
+            });
+
+            msgserverForm.addEventListener("submit", async (e) => {
+                e.preventDefault();
+                const guildId = guildSelect.value;
+                const channelId = channelSelect.value;
+                const message = document.getElementById("message").value;
+
+                const response = await fetch("/api/msgserver", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({ guildId, channelId, message }),
+                });
+
+                const result = await response.json();
+                if (result.success) {
+                    alert("Message sent successfully!");
+                } else {
+                    alert("Error: " + result.error);
+                }
+            });
+
+            fetchGuilds();
+        </script>
+    </body>
+</html>
